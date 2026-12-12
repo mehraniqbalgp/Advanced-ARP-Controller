@@ -302,6 +302,8 @@ class ArpManager:
                 msg_type = [x[1] for x in pkt[DHCP].options if x[0] == 'message-type'][0]
                 if msg_type in [1, 3]: # DISCOVER or REQUEST
                     target_mac = pkt[Ether].src
+            # Block target devices by sending NAK only if target is active
+            if any(tmac == target_mac for tmac in self.active_targets):
                     # Send NAK (Negative Acknowledgment)
                     # This tells the device its requested IP is rejected
                     nak = Ether(dst=target_mac)/IP(src=self.gateway_ip, dst="255.255.255.255")/\
