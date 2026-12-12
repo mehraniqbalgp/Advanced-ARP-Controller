@@ -395,32 +395,46 @@
         setInterval(updateStatus, 1500);
         window.onload = scan;
     
-        // Start Periodic Scan
-        function startPeriodic() {
+        // Start/Stop Periodic Scan
+        let periodicRunning = false;
+        function togglePeriodic() {
             const interval = document.getElementById('periodic-interval').value;
-            fetch('/api/set_periodic', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({interval: parseInt(interval)})
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status) {
-                    alert(data.message);
-                    // Poll status to show it's running
-                    setInterval(() => {
-                        fetch('/api/status')
-                            .then(r => r.json())
-                            .then(data => {
-                                if (data.global_state || data.periodic_interval) {
-                                    // Just show we're active
-                                }
-                            });
-                    }, 3000);
-                } else {
-                    alert(data.message);
-                }
-            });
+            const btn = document.getElementById('periodic-btn');
+            
+            if (!periodicRunning) {
+                // Start periodic scan
+                fetch('/api/set_periodic', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({interval: parseInt(interval)})
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status) {
+                        periodicRunning = true;
+                        btn.innerHTML = 'Stop Periodic';
+                        alert(data.message);
+                    } else {
+                        alert(data.message);
+                    }
+                })
+            } else {
+                // Stop periodic scan
+                fetch('/api/stop_periodic', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'}
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status) {
+                        periodicRunning = false;
+                        btn.innerHTML = 'Start Periodic';
+                        alert(data.message);
+                    } else {
+                        alert(data.message);
+                    }
+                });
+            }
         }
         
         // Stop Periodic Scan
@@ -435,26 +449,33 @@
             });
         }
         
-        // Set Pulse Duration
-        function setPulseDuration() {
+        // Pulse Attack Toggle
+        let pulseRunning = false;
+        function togglePulse() {
             const duration = document.getElementById('pulse-duration').value;
-            fetch('/api/set_pulse', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({duration: parseInt(duration)})
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status) {
-                    alert(data.message);
-                    // Start pulse after short delay
-                    setTimeout(() => {
-                        startPulseAttack();
-                    }, 500);
-                } else {
-                    alert(data.message);
-                }
-            });
+            const btn = document.getElementById('pulse-btn');
+            
+            if (!pulseRunning) {
+                // Set pulse duration and start pulse attack
+                fetch('/api/set_pulse', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({duration: parseInt(duration)})
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status) {
+                        pulseRunning = true;
+                        btn.innerHTML = 'Stop Pulse';
+                        // Auto-start pulse attack after short delay
+                        setTimeout(startPulseAttack, 500);
+                    } else {
+                        alert(data.message);
+                    }
+                })
+            } else {
+                alert('Pulse mode is active. The pulse will auto-restore after the duration setting.');
+            }
         }
         
         // Pulse Attack
