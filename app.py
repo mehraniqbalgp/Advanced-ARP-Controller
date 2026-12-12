@@ -410,6 +410,36 @@ class ArpManager:
                 self.toggle_attack(ip, mac, True)
                 newly_attacked.append(dev)
         return True, f"Scanned {len(devices)} devices, attacked {len(newly_attacked)} new ones"
+
+@app.route('/api/set_periodic', methods=['POST'])
+def set_periodic():
+    data = request.json
+    interval = data.get('interval', 0)
+    success, message = manager.start_periodic_scan(interval) if interval > 0 else (False, "Invalid interval")
+    return jsonify({"status": "success" if success else "error", "message": message})
+
+@app.route('/api/stop_periodic', methods=['POST'])
+def stop_periodic_scan_api():
+    success, message = manager.stop_periodic_scan()
+    return jsonify({"status": "success" if success else "error", "message": message})
+
+@app.route('/api/set_pulse', methods=['POST'])
+def set_pulse():
+    data = request.json
+    seconds = data.get('duration', 0)
+    success, message = manager.set_pulse_duration(seconds) if seconds > 0 else (False, "Invalid duration")
+    return jsonify({"status": "success" if success else "error", "message": message})
+
+@app.route('/api/pulse', methods=['POST'])
+def pulse_attack_api():
+    success, message = manager.pulse_attack()
+    return jsonify({"status": "success" if success else "error", "message": message})
+
+@app.route('/api/scan_and_attack', methods=['POST'])
+def scan_and_attack_api():
+    success, message = manager.scan_and_attack()
+    return jsonify({"status": "success" if success else "error", "message": message})
+
 manager = ArpManager()
 
 @app.route('/')

@@ -128,6 +128,19 @@
             </button>
             <button onclick="toggleAll()" class="btn-all" id="btn-all">
                 <i class="fas fa-radiation"></i> Kill All
+        <!-- Periodic Scan Controls -->
+        <div class="periodic-controls" style="margin-top: 1rem;">
+            <label>Periodic Scan (seconds): <input type="number" id="periodic-interval" min="1" value="30" style="width: 60px;"></label>
+            <button onclick="startPeriodic()" class="btn-scan" style="margin-left: 0.5rem;">Start</button>
+            <button onclick="stopPeriodic()" class="btn-all" style="margin-left: 0.5rem;">Stop</button>
+        </div>
+        
+        <!-- Pulse Mode Controls -->
+        <div class="pulse-controls" style="margin-top: 1rem;">
+            <label>Pulse Duration (seconds): <input type="number" id="pulse-duration" min="1" value="60" style="width: 60px;"></label>
+            <button onclick="startPulse()" class="btn-all">Pulse Attack</button>
+        </div>
+        
             </button>
         </div>
 
@@ -381,6 +394,102 @@
 
         setInterval(updateStatus, 1500);
         window.onload = scan;
-    </script>
-</body>
-</html>
+    
+        // Start Periodic Scan
+        function startPeriodic() {
+            const interval = document.getElementById('periodic-interval').value;
+            fetch('/api/set_periodic', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({interval: parseInt(interval)})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status) {
+                    alert(data.message);
+                    // Poll status to show it's running
+                    setInterval(() => {
+                        fetch('/api/status')
+                            .then(r => r.json())
+                            .then(data => {
+                                if (data.global_state || data.periodic_interval) {
+                                    // Just show we're active
+                                }
+                            });
+                    }, 3000);
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+        
+        // Stop Periodic Scan
+        function stopPeriodic() {
+            fetch('/api/stop_periodic', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+            });
+        }
+        
+        // Set Pulse Duration
+        function setPulseDuration() {
+            const duration = document.getElementById('pulse-duration').value;
+            fetch('/api/set_pulse', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({duration: parseInt(duration)})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status) {
+                    alert(data.message);
+                    // Start pulse after short delay
+                    setTimeout(() => {
+                        startPulseAttack();
+                    }, 500);
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+        
+        // Pulse Attack
+        function startPulseAttack() {
+            fetch('/api/pulse', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status) {
+                    alert(data.message);
+                    // Refresh status after delay
+                    setTimeout(scan, 2000);
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+        
+        // Scan and Attack New Devices
+        function scanAndAttack() {
+            fetch('/api/scan_and_attack', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status) {
+                    alert(data.message);
+                    scan();
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
+</script>
