@@ -11,6 +11,10 @@
         "f6:0a:e4:0c:74:3f": {
             "name": "Abdullah Phone",
             "icon": "laptop"
+        },
+        "9a:c3:90:38:dc:b6": {
+            "name": "Umar Phone",
+            "icon": "mobile-alt"
         }
     }
 }
