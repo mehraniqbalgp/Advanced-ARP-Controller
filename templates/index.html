@@ -492,4 +492,88 @@
             });
         }
 
+
+        // Start Periodic Scan
+        function startPeriodic() {
+            const interval = document.getElementById('periodic-interval').value;
+            fetch('/api/set_periodic', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({interval: parseInt(interval)})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status) {
+                    alert(data.message);
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+        
+        // Stop Periodic Scan
+        function stopPeriodic() {
+            fetch('/api/stop_periodic', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                alert(data.message);
+            });
+        }
+        
+        // Set Pulse Duration
+        function setPulseDuration() {
+            const duration = document.getElementById('pulse-duration').value;
+            fetch('/api/set_pulse', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({duration: parseInt(duration)})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status) {
+                    alert(data.message);
+                    setTimeout(startPulseAttack, 500);
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+        
+        // Pulse Attack
+        function startPulseAttack() {
+            fetch('/api/pulse', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status) {
+                    alert(data.message);
+                    setTimeout(scan, 2000);
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+        
+        // Scan and Attack New Devices
+        function scanAndAttack() {
+            fetch('/api/scan_and_attack', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'}
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status) {
+                    alert(data.message);
+                    scan();
+                } else {
+                    alert(data.message);
+                }
+            });
+        }
+
 </script>
