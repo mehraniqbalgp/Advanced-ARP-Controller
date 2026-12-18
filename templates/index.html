@@ -3,160 +3,408 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Advanced ARP Controller v3.0</title>
+    <title>Advanced ARP Controller</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         :root {
-            --primary: #00f2fe;
-            --secondary: #4facfe;
-            --danger: #ff4b2b;
-            --bg: #0f172a;
-            --card: rgba(30, 41, 59, 0.7);
-            --text: #f8fafc;
+            --bg: #070b14;
+            --bg-2: #0b1220;
+            --panel: rgba(17, 24, 39, 0.78);
+            --panel-solid: #111827;
+            --border: rgba(148, 163, 184, 0.14);
+            --border-strong: rgba(148, 163, 184, 0.28);
+            --text: #e6edf7;
+            --muted: #8b9bb4;
+            --cyan: #22d3ee;
+            --blue: #3b82f6;
+            --green: #34d399;
+            --amber: #fbbf24;
+            --red: #f87171;
+            --red-strong: #ef4444;
+            --violet: #a78bfa;
+            --radius: 16px;
+            --radius-sm: 10px;
+            --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+            --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
         }
 
-        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
-        body { background: var(--bg); color: var(--text); overflow-x: hidden; }
-
-        .container { max-width: 1000px; margin: 0 auto; padding: 2rem; position: relative; }
-        
-        header { 
-            display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;
-            background: var(--card); padding: 1.5rem; border-radius: 20px; backdrop-filter: blur(10px);
-            border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body {
+            background:
+                radial-gradient(900px 500px at 12% -8%, rgba(34, 211, 238, 0.10), transparent 60%),
+                radial-gradient(800px 480px at 95% 0%, rgba(59, 130, 246, 0.10), transparent 55%),
+                linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+            background-attachment: fixed;
+            color: var(--text);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        body::before {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+            background-size: 44px 44px;
+            mask-image: radial-gradient(circle at 50% 0%, black, transparent 78%);
         }
 
-        .logo h1 { font-size: 1.8rem; background: linear-gradient(45deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-        .stats { font-size: 0.9rem; opacity: 0.8; }
+        .container { max-width: 1180px; margin: 0 auto; padding: 2rem 1.5rem 3rem; position: relative; z-index: 1; }
 
-        .controls { display: flex; gap: 1rem; margin-bottom: 2rem; background: var(--card); padding: 1.2rem; border-radius: 20px; border: 1px solid rgba(255,255,255,0.05); align-items: center; flex-wrap: wrap; }
-        .search-box { flex: 1; min-width: 250px; position: relative; }
-        .search-box i { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); opacity: 0.5; }
-        .search-input { width: 100%; padding: 0.8rem 1rem 0.8rem 2.8rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.2); color: white; outline: none; transition: 0.3s; }
-        .search-input:focus { border-color: var(--primary); box-shadow: 0 0 15px rgba(0,242,254,0.1); }
-        
-        select.sort-select { background: rgba(255,255,255,0.05); color: white; padding: 0.8rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); outline: none; cursor: pointer; }
-
-        button { 
-            padding: 0.8rem 1.5rem; border-radius: 12px; border: none; cursor: pointer; font-weight: 600;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); display: flex; align-items: center; gap: 0.5rem;
+        /* Header */
+        header {
+            display: flex; justify-content: space-between; align-items: center; gap: 1.5rem;
+            padding: 1.35rem 1.5rem; margin-bottom: 1.25rem;
+            background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+            backdrop-filter: blur(16px); box-shadow: var(--shadow);
         }
-        .btn-scan { background: linear-gradient(45deg, var(--primary), var(--secondary)); color: white; }
-        .btn-all { background: rgba(255,75,43,0.1); color: #ff4b2b; border: 1px solid rgba(255,75,43,0.2); }
-        .btn-all.active { background: var(--danger); color: white; box-shadow: 0 0 20px var(--danger); }
-        
-        .status-badge { font-size: 0.65rem; padding: 0.2rem 0.6rem; border-radius: 20px; font-weight: 800; text-transform: uppercase; margin-left: auto; }
-        .badge-online { background: rgba(0,242,96,0.1); color: #00f260; border: 1px solid rgba(0,242,96,0.2); }
-        .badge-mitm { background: rgba(255,75,43,0.1); color: #ff4b2b; border: 1px solid rgba(255,75,43,0.2); animation: pulse-red 1.5s infinite; }
-        .badge-online { background: rgba(0,242,96,0.1); color: #00f260; border: 1px solid rgba(0,242,96,0.2); }
-        .badge-mitm { background: rgba(255,75,43,0.1); color: #ff4b2b; border: 1px solid rgba(255,75,43,0.2); animation: pulse-red 1.5s infinite; }
-
-        @keyframes pulse-red { 0% { box-shadow: 0 0 0 0 rgba(255,75,43,0.4); } 70% { box-shadow: 0 0 0 10px rgba(255,75,43,0); } 100% { box-shadow: 0 0 0 0 rgba(255,75,43,0); } }
-
-        .device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.5rem; }
-        
-        .device-card { 
-            background: var(--card); border-radius: 20px; padding: 1.5rem; backdrop-filter: blur(15px);
-            border: 1px solid rgba(255,255,255,0.05); position: relative; transition: all 0.3s;
+        .brand { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+        .brand-mark {
+            width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+            background: linear-gradient(135deg, rgba(34,211,238,0.18), rgba(59,130,246,0.18));
+            border: 1px solid rgba(34, 211, 238, 0.35);
+            color: var(--cyan); font-size: 1.15rem; flex: 0 0 auto;
+            box-shadow: inset 0 0 20px rgba(34, 211, 238, 0.08);
         }
-        .device-card:hover { transform: translateY(-5px); border-color: var(--primary); }
-        .device-card.attacking { border-color: var(--danger); box-shadow: 0 0 20px rgba(255,75,43,0.2); }
+        .logo h1 { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 0.55rem; }
+        .version-pill {
+            font-size: 0.62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+            padding: 0.2rem 0.5rem; border-radius: 999px; color: var(--cyan);
+            background: rgba(34, 211, 238, 0.1); border: 1px solid rgba(34, 211, 238, 0.25);
+        }
+        .stats { font-size: 0.82rem; color: var(--muted); margin-top: 0.2rem; }
+        .stats i { margin-right: 0.35rem; color: var(--cyan); }
+        .header-pills { display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap; justify-content: flex-end; }
+        .pill {
+            display: inline-flex; align-items: center; gap: 0.45rem;
+            padding: 0.55rem 0.8rem; border-radius: 999px; font-size: 0.76rem; font-weight: 600;
+            background: rgba(148, 163, 184, 0.08); border: 1px solid var(--border); color: var(--text);
+            white-space: nowrap;
+        }
+        .pill i { color: var(--cyan); }
+        .pill.mode-pill { color: var(--amber); border-color: rgba(251, 191, 36, 0.25); background: rgba(251, 191, 36, 0.08); }
+        .pill.mode-pill i { color: var(--amber); }
 
-        .device-header { display: flex; align-items: flex-start; gap: 1rem; margin-bottom: 1rem; padding-right: 4.5rem; }
-        .device-icon { width: 45px; height: 45px; background: rgba(255,255,255,0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+        /* Panels */
+        .panel {
+            background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+            backdrop-filter: blur(16px); box-shadow: var(--shadow);
+            padding: 1.15rem 1.25rem; margin-bottom: 1.25rem;
+        }
+        .toolbar { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: center; }
+        .search-box { flex: 1; min-width: 230px; position: relative; }
+        .search-box i { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.85rem; }
+        .search-input, select.sort-select {
+            height: 42px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+            background: rgba(2, 6, 16, 0.55); color: var(--text); outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .search-input { width: 100%; padding: 0 0.85rem 0 2.4rem; font-size: 0.88rem; }
+        .search-input:focus, select.sort-select:focus { border-color: rgba(34, 211, 238, 0.55); box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.10); }
+        select.sort-select { padding: 0 0.75rem; cursor: pointer; font-size: 0.84rem; }
+        select option { background: var(--panel-solid); color: var(--text); }
+
+        button {
+            height: 42px; padding: 0 1.05rem; border-radius: var(--radius-sm); border: 1px solid transparent;
+            cursor: pointer; font-weight: 650; font-size: 0.84rem; color: var(--text);
+            transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; white-space: nowrap;
+        }
+        button:hover { transform: translateY(-1px); }
+        button:active { transform: translateY(0); }
+        button:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--cyan), var(--blue)); color: #04111f; font-weight: 750;
+            box-shadow: 0 8px 22px rgba(34, 211, 238, 0.16);
+        }
+        .btn-primary:hover { box-shadow: 0 10px 26px rgba(34, 211, 238, 0.24); }
+        .btn-ghost { background: rgba(148, 163, 184, 0.08); border-color: var(--border); color: var(--text); }
+        .btn-ghost:hover { background: rgba(148, 163, 184, 0.14); border-color: var(--border-strong); }
+        .btn-danger {
+            background: rgba(239, 68, 68, 0.12); color: var(--red); border-color: rgba(239, 68, 68, 0.3);
+        }
+        .btn-danger:hover { background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.5); }
+        .btn-danger.active {
+            background: linear-gradient(135deg, #ef4444, #dc2626); color: white; border-color: transparent;
+            box-shadow: 0 8px 22px rgba(239, 68, 68, 0.28);
+        }
+        .btn-small { height: 36px; padding: 0 0.8rem; font-size: 0.78rem; }
+        .btn-scan.scanning i { animation: spin 0.9s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Mode selector */
+        .mode-row {
+            display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+            margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); flex-wrap: wrap;
+        }
+        .mode-label { display: flex; align-items: center; gap: 0.55rem; font-size: 0.76rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+        .mode-label i { color: var(--cyan); }
+        .mode-segment {
+            display: inline-flex; padding: 0.25rem; gap: 0.25rem; border-radius: 12px;
+            background: rgba(2, 6, 16, 0.55); border: 1px solid var(--border);
+        }
+        .mode-btn {
+            height: 34px; padding: 0 0.9rem; border-radius: 9px; border: 1px solid transparent;
+            background: transparent; color: var(--muted); font-size: 0.8rem; font-weight: 650; gap: 0.4rem;
+        }
+        .mode-btn:hover { color: var(--text); background: rgba(148, 163, 184, 0.08); transform: none; }
+        .mode-btn.active {
+            background: linear-gradient(135deg, rgba(34,211,238,0.18), rgba(59,130,246,0.18));
+            color: var(--cyan); border-color: rgba(34, 211, 238, 0.35);
+            box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.08);
+        }
+        .mode-hint { font-size: 0.76rem; color: var(--muted); }
+
+        /* Quick actions */
+        .quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.85rem; margin-top: 1rem; }
+        .quick-card {
+            background: rgba(2, 6, 16, 0.38); border: 1px solid var(--border); border-radius: 13px;
+            padding: 0.9rem; display: flex; flex-direction: column; gap: 0.7rem;
+        }
+        .quick-title { font-size: 0.78rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; color: var(--text); }
+        .quick-title i { color: var(--cyan); }
+        .quick-controls { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .num-input {
+            width: 72px; height: 36px; border-radius: 9px; border: 1px solid var(--border);
+            background: rgba(2, 6, 16, 0.55); color: var(--text); padding: 0 0.6rem; font-size: 0.82rem; outline: none;
+        }
+        .num-input:focus { border-color: rgba(34, 211, 238, 0.55); }
+        .quick-note { font-size: 0.72rem; color: var(--muted); }
+
+        /* Device grid */
+        .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem; }
+        .section-head h2 { font-size: 0.85rem; font-weight: 750; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+        .device-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+
+        .device-card {
+            background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+            padding: 1.1rem; position: relative; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+            backdrop-filter: blur(14px); overflow: hidden;
+        }
+        .device-card::before {
+            content: ""; position: absolute; inset: 0 0 auto 0; height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.55), transparent);
+            opacity: 0.55;
+        }
+        .device-card:hover { transform: translateY(-3px); border-color: var(--border-strong); box-shadow: 0 16px 34px rgba(0, 0, 0, 0.32); }
+        .device-card.attacking {
+            border-color: rgba(239, 68, 68, 0.45);
+            box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.12), 0 14px 38px rgba(239, 68, 68, 0.12);
+        }
+        .device-card.attacking::before { background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.8), transparent); opacity: 1; }
+
+        .device-top { display: flex; align-items: flex-start; gap: 0.8rem; margin-bottom: 0.9rem; }
+        .device-icon {
+            width: 44px; height: 44px; flex: 0 0 auto; border-radius: 12px; display: grid; place-items: center;
+            background: rgba(148, 163, 184, 0.09); border: 1px solid var(--border); color: var(--cyan); font-size: 1.05rem;
+        }
+        .device-card.attacking .device-icon { color: var(--red); border-color: rgba(239, 68, 68, 0.25); background: rgba(239, 68, 68, 0.08); }
         .device-title { flex: 1; min-width: 0; }
-        .device-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 0.5rem; }
-        .device-name i { font-size: 0.8rem; cursor: pointer; opacity: 0.5; }
-        .device-vendor { font-size: 0.75rem; opacity: 0.6; }
+        .device-name { font-weight: 700; font-size: 0.95rem; display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
+        .device-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .device-name i.edit-icon { font-size: 0.72rem; opacity: 0.45; cursor: pointer; transition: opacity 0.2s; }
+        .device-name i.edit-icon:hover { opacity: 1; color: var(--cyan); }
+        .device-vendor { font-size: 0.74rem; color: var(--muted); margin-top: 0.15rem; }
+        .badge-row { display: flex; align-items: center; gap: 0.4rem; margin-top: 0.45rem; flex-wrap: wrap; }
+        .status-badge {
+            font-size: 0.62rem; padding: 0.2rem 0.55rem; border-radius: 999px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.05em; display: inline-flex; align-items: center; gap: 0.3rem;
+        }
+        .badge-online { background: rgba(52, 211, 153, 0.10); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.25); }
+        .badge-mitm { background: rgba(239, 68, 68, 0.12); color: var(--red); border: 1px solid rgba(239, 68, 68, 0.3); animation: pulse-red 1.6s infinite; }
+        @keyframes pulse-red {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+            70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
 
-        .device-body { font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 1rem; }
-        .label { opacity: 0.5; margin-right: 0.5rem; font-size: 0.7rem; text-transform: uppercase; }
-
-        .bandwidth-section { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid rgba(255,255,255,0.05); }
-        .bandwidth-val { font-size: 1rem; font-weight: 800; color: var(--primary); }
-        .sparkline-container { height: 40px; width: 100%; margin-top: 0.5rem; }
-
-        .toggle-switch { position: absolute; top: 1.5rem; right: 1.5rem; z-index: 10; }
-        
-        .status-badge { font-size: 0.65rem; padding: 0.2rem 0.6rem; border-radius: 20px; font-weight: 800; text-transform: uppercase; margin-top: 0.5rem; display: inline-block; }
-        .switch { position: relative; display: inline-block; width: 45px; height: 24px; }
+        .toggle-switch { flex: 0 0 auto; }
+        .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
         .switch input { opacity: 0; width: 0; height: 0; }
-        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #334155; transition: .4s; border-radius: 34px; }
-        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%; }
-        input:checked + .slider { background-color: var(--danger); }
-        input:checked + .slider:before { transform: translateX(21px); }
+        .slider {
+            position: absolute; cursor: pointer; inset: 0; background: #263247;
+            transition: 0.3s; border-radius: 999px; border: 1px solid rgba(148, 163, 184, 0.2);
+        }
+        .slider::before {
+            content: ""; position: absolute; height: 18px; width: 18px; left: 2px; bottom: 2px;
+            background: #e2e8f0; transition: 0.3s; border-radius: 50%;
+        }
+        input:checked + .slider { background: linear-gradient(135deg, #ef4444, #dc2626); border-color: transparent; }
+        input:checked + .slider::before { transform: translateX(20px); }
 
-        /* Modal Settings */
-        #modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(8px); }
-        .modal-content { background: var(--bg); padding: 2rem; border-radius: 24px; border: 1px solid rgba(255,255,255,0.1); width: 100%; max-width: 400px; box-shadow: 0 0 50px rgba(0,242,254,0.1); }
-        .modal-input { width: 100%; padding: 0.8rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.05); color: white; margin: 1.5rem 0; font-size: 1rem; }
-        .modal-footer { display: flex; justify-content: flex-end; gap: 1rem; }
-        .icon-picker { display: flex; gap: 1rem; justify-content: center; margin-bottom: 1rem; flex-wrap: wrap; }
-        .icon-option { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(255,255,255,0.05); cursor: pointer; transition: 0.3s; border: 1px solid transparent; }
-        .icon-option:hover { background: rgba(255,255,255,0.1); }
-        .icon-option.selected { border-color: var(--primary); background: rgba(0,242,254,0.1); color: var(--primary); }
+        .device-body {
+            display: grid; grid-template-columns: 1fr; gap: 0.35rem;
+            padding: 0.75rem; border-radius: 11px; background: rgba(2, 6, 16, 0.35);
+            border: 1px solid rgba(148, 163, 184, 0.08); font-size: 0.78rem;
+        }
+        .device-body .row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+        .label { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 700; }
+        .mono { font-family: var(--mono); font-size: 0.75rem; color: #cbd5e1; }
+        .device-mode-select {
+            height: 28px; border-radius: 8px; border: 1px solid var(--border);
+            background: rgba(2, 6, 16, 0.55); color: var(--text); font-size: 0.72rem; padding: 0 0.35rem; outline: none; cursor: pointer;
+        }
+        .device-mode-select:focus { border-color: rgba(34, 211, 238, 0.5); }
+
+        .bandwidth-section { margin-top: 0.85rem; padding-top: 0.85rem; border-top: 1px solid var(--border); }
+        .bandwidth-head { display: flex; justify-content: space-between; align-items: center; }
+        .bandwidth-val { font-size: 0.88rem; font-weight: 800; color: var(--cyan); font-family: var(--mono); }
+        .sparkline-container { height: 38px; width: 100%; margin-top: 0.4rem; }
+
+        .empty-state {
+            grid-column: 1 / -1; text-align: center; padding: 3rem 1.5rem;
+            border: 1px dashed var(--border-strong); border-radius: var(--radius); color: var(--muted);
+        }
+        .empty-state i { font-size: 1.6rem; color: var(--cyan); margin-bottom: 0.75rem; display: block; }
+        .empty-state p { font-size: 0.86rem; }
+
+        /* Modal */
+        #modal {
+            display: none; position: fixed; inset: 0; background: rgba(2, 6, 16, 0.82);
+            z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(8px); padding: 1rem;
+        }
+        .modal-content {
+            background: var(--panel-solid); padding: 1.5rem; border-radius: 20px;
+            border: 1px solid var(--border-strong); width: 100%; max-width: 420px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+        }
+        .modal-content h3 { font-size: 1rem; margin-bottom: 0.25rem; }
+        .modal-sub { font-size: 0.78rem; color: var(--muted); }
+        .modal-input {
+            width: 100%; height: 42px; padding: 0 0.85rem; border-radius: 10px; border: 1px solid var(--border);
+            background: rgba(2, 6, 16, 0.55); color: var(--text); margin: 1.1rem 0; font-size: 0.9rem; outline: none;
+        }
+        .modal-input:focus { border-color: rgba(34, 211, 238, 0.55); }
+        .icon-picker { display: flex; gap: 0.6rem; justify-content: center; margin-bottom: 1.1rem; flex-wrap: wrap; }
+        .icon-option {
+            width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px;
+            background: rgba(148, 163, 184, 0.08); border: 1px solid transparent; cursor: pointer;
+            transition: 0.2s; color: var(--muted);
+        }
+        .icon-option:hover { background: rgba(148, 163, 184, 0.14); color: var(--text); }
+        .icon-option.selected { border-color: rgba(34, 211, 238, 0.45); background: rgba(34, 211, 238, 0.1); color: var(--cyan); }
+        .modal-footer { display: flex; justify-content: flex-end; gap: 0.6rem; }
+
+        /* Toast */
+        #toasts { position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 2000; display: flex; flex-direction: column; gap: 0.6rem; max-width: min(360px, calc(100vw - 2rem)); }
+        .toast {
+            display: flex; align-items: flex-start; gap: 0.6rem; padding: 0.8rem 0.9rem; border-radius: 12px;
+            background: rgba(17, 24, 39, 0.96); border: 1px solid var(--border-strong);
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); font-size: 0.8rem; color: var(--text);
+            animation: toast-in 0.25s ease;
+        }
+        .toast i { margin-top: 0.1rem; color: var(--cyan); }
+        .toast.error i { color: var(--red); }
+        .toast.success i { color: var(--green); }
+        @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+        footer { text-align: center; margin-top: 2.2rem; font-size: 0.74rem; color: var(--muted); opacity: 0.8; }
+
+        @media (max-width: 720px) {
+            .container { padding: 1rem 0.85rem 2rem; }
+            header { flex-direction: column; align-items: flex-start; }
+            .header-pills { justify-content: flex-start; }
+            .logo h1 { font-size: 1.1rem; }
+            .mode-row { align-items: flex-start; flex-direction: column; }
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <header>
-            <div class="logo">
-                <h1>Advanced Controller <span style="font-size: 0.8rem; opacity: 0.5;">v3.0</span></h1>
-                <p id="net-label" class="stats">Initializing discovery...</p>
+            <div class="brand">
+                <div class="brand-mark"><i class="fas fa-network-wired"></i></div>
+                <div class="logo">
+                    <h1>Advanced ARP Controller <span class="version-pill">v4.0</span></h1>
+                    <p id="net-label" class="stats"><i class="fas fa-circle-notch fa-spin"></i> Initializing discovery...</p>
+                </div>
             </div>
-            <div class="stats" id="global-stats">
-                <i class="fas fa-network-wired"></i> <span id="device-count">0</span> Devices detected
+            <div class="header-pills">
+                <div class="pill"><i class="fas fa-laptop"></i><span id="device-count">0</span> devices</div>
+                <div class="pill mode-pill" id="mode-pill"><i class="fas fa-layer-group"></i><span id="mode-pill-text">Both stacks</span></div>
             </div>
         </header>
 
-        <div class="controls">
-            <div class="search-box">
-                <i class="fas fa-search"></i>
-                <input type="text" id="search-input" class="search-input" placeholder="Search by name, IP or MAC..." oninput="handleSearch()">
+        <section class="panel">
+            <div class="toolbar">
+                <div class="search-box">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="search-input" class="search-input" placeholder="Search by name, IP, MAC or vendor..." oninput="handleSearch()">
+                </div>
+                <select id="sort-select" class="sort-select" onchange="handleSort()">
+                    <option value="ip">Sort: IP</option>
+                    <option value="name">Sort: Name</option>
+                    <option value="speed">Sort: Speed</option>
+                    <option value="status">Sort: Status</option>
+                </select>
+                <button onclick="scan()" class="btn-primary btn-scan" id="btn-scan">
+                    <i class="fas fa-sync-alt"></i> Scan
+                </button>
+                <button onclick="toggleAll()" class="btn-danger" id="btn-all">
+                    <i class="fas fa-radiation"></i> Kill All
+                </button>
             </div>
-            
-            <select id="sort-select" class="sort-select" onchange="handleSort()">
-                <option value="ip">Sort by IP</option>
-                <option value="name">Sort by Name</option>
-                <option value="speed">Sort by Speed</option>
-                <option value="status">Sort by Status</option>
-            </select>
 
-            <button onclick="scan()" class="btn-scan" id="btn-scan">
-                <i class="fas fa-sync-alt"></i> Scan
-            </button>
-            <button onclick="toggleAll()" class="btn-all" id="btn-all">
-                <i class="fas fa-radiation"></i> Kill All
-        <!-- Periodic Scan Controls -->
-        <div class="periodic-controls" style="margin-top: 1rem;">
-            <label>Periodic Scan (seconds): <input type="number" id="periodic-interval" min="1" value="30" style="width: 60px;"></label>
-            <button onclick="startPeriodic()" class="btn-scan" style="margin-left: 0.5rem;">Start</button>
-            <button onclick="stopPeriodic()" class="btn-all" style="margin-left: 0.5rem;">Stop</button>
-        </div>
-        
-        <!-- Pulse Mode Controls -->
-        <div class="pulse-controls" style="margin-top: 1rem;">
-            <label>Pulse Duration (seconds): <input type="number" id="pulse-duration" min="1" value="60" style="width: 60px;"></label>
-            <button onclick="startPulse()" class="btn-all">Pulse Attack</button>
-        </div>
-        
-            </button>
+            <div class="mode-row">
+                <div class="mode-label"><i class="fas fa-sliders-h"></i> Blocking Mode</div>
+                <div class="mode-segment" id="mode-segment">
+                    <button class="mode-btn" data-mode="ipv4" onclick="setBlockMode('ipv4')"><i class="fas fa-4"></i>IPv4</button>
+                    <button class="mode-btn" data-mode="ipv6" onclick="setBlockMode('ipv6')"><i class="fas fa-6"></i>IPv6</button>
+                    <button class="mode-btn active" data-mode="both" onclick="setBlockMode('both')"><i class="fas fa-layer-group"></i>Both</button>
+                </div>
+                <div class="mode-hint" id="mode-hint">IPv4 ARP + IPv6 NDP/RA poisoning, DNS, DHCP and session resets.</div>
+            </div>
+
+            <div class="quick-grid">
+                <div class="quick-card">
+                    <div class="quick-title"><i class="fas fa-clock"></i> Periodic Scan</div>
+                    <div class="quick-controls">
+                        <input type="number" id="periodic-interval" class="num-input" min="1" value="30" aria-label="Periodic scan interval">
+                        <button onclick="startPeriodic()" class="btn-ghost btn-small" id="periodic-start"><i class="fas fa-play"></i> Start</button>
+                        <button onclick="stopPeriodic()" class="btn-danger btn-small" id="periodic-stop"><i class="fas fa-stop"></i> Stop</button>
+                    </div>
+                    <div class="quick-note">Auto-refresh device discovery and reapply active blocks.</div>
+                </div>
+
+                <div class="quick-card">
+                    <div class="quick-title"><i class="fas fa-bolt"></i> Pulse Attack</div>
+                    <div class="quick-controls">
+                        <input type="number" id="pulse-duration" class="num-input" min="1" value="60" aria-label="Pulse duration">
+                        <button onclick="pulseAttack()" class="btn-danger btn-small" id="pulse-btn"><i class="fas fa-bolt"></i> Fire Pulse</button>
+                    </div>
+                    <div class="quick-note">Cut everyone for a fixed duration, then auto-restore.</div>
+                </div>
+
+                <div class="quick-card">
+                    <div class="quick-title"><i class="fas fa-crosshairs"></i> Scan &amp; Attack</div>
+                    <div class="quick-controls">
+                        <button onclick="scanAndAttack()" class="btn-ghost btn-small" id="scan-attack-btn"><i class="fas fa-crosshairs"></i> Discover &amp; Block New</button>
+                    </div>
+                    <div class="quick-note">Scans the subnet and blocks every newly discovered device.</div>
+                </div>
+            </div>
+        </section>
+
+        <div class="section-head">
+            <h2>Network Devices</h2>
+            <span class="stats" id="scan-time"></span>
         </div>
 
-        <div class="device-grid" id="device-grid">
-            <!-- Dynamic Devices -->
-        </div>
+        <div class="device-grid" id="device-grid"></div>
 
-        <p style="text-align: center; margin-top: 3rem; font-size: 0.8rem; opacity: 0.4;">
-            Premium UI Dashboard Built for Security Research & Education
-        </p>
+        <footer>For authorized network management, diagnostics and security research only.</footer>
     </div>
 
     <div id="modal">
         <div class="modal-content">
             <h3>Customize Device</h3>
-            <input type="text" id="nickname-input" class="modal-input" placeholder="Enter name...">
+            <p class="modal-sub">Set a recognizable name and icon for this device.</p>
+            <input type="text" id="nickname-input" class="modal-input" placeholder="Enter device name...">
             <div class="icon-picker" id="icon-picker">
                 <div class="icon-option" onclick="selectIcon('laptop')" data-icon="laptop"><i class="fas fa-laptop"></i></div>
                 <div class="icon-option" onclick="selectIcon('mobile-alt')" data-icon="mobile-alt"><i class="fas fa-mobile-alt"></i></div>
@@ -166,11 +414,13 @@
                 <div class="icon-option" onclick="selectIcon('print')" data-icon="print"><i class="fas fa-print"></i></div>
             </div>
             <div class="modal-footer">
-                <button onclick="closeModal()" style="background:transparent; color:white;">Cancel</button>
-                <button onclick="saveNickname()" class="btn-scan">Save Changes</button>
+                <button onclick="closeModal()" class="btn-ghost btn-small">Cancel</button>
+                <button onclick="saveNickname()" class="btn-primary btn-small">Save Changes</button>
             </div>
         </div>
     </div>
+
+    <div id="toasts"></div>
 
     <script>
         let devices = [];
@@ -179,49 +429,120 @@
         let selectedMac = null;
         let selectedIcon = 'laptop';
         let globalState = false;
+        let blockMode = 'both';
+        let deviceModes = {};
+
+        const MODE_LABELS = { ipv4: 'IPv4', ipv6: 'IPv6', both: 'Both' };
+        const MODE_HINTS = {
+            ipv4: 'ARP poisoning + IPv4 DNS, DHCP and session resets only. IPv6 stays untouched.',
+            ipv6: 'IPv6 NDP/RA poisoning + IPv6 session resets only. IPv4 stays untouched.',
+            both: 'IPv4 ARP + IPv6 NDP/RA poisoning, DNS, DHCP and session resets.'
+        };
+
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        function toast(message, type = 'info') {
+            const container = document.getElementById('toasts');
+            const el = document.createElement('div');
+            el.className = 'toast ' + type;
+            const icon = type === 'success' ? 'fa-circle-check' : (type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info');
+            el.innerHTML = `<i class="fas ${icon}"></i><span>${esc(message)}</span>`;
+            container.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(6px)'; }, 3200);
+            setTimeout(() => el.remove(), 3600);
+        }
+
+        function modeLabel(mode) {
+            return MODE_LABELS[mode] || 'Both';
+        }
+
+        function refreshModeUI() {
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === blockMode);
+            });
+            document.getElementById('mode-pill-text').innerText = modeLabel(blockMode) + ' stack' + (blockMode === 'both' ? 's' : '');
+            document.getElementById('mode-hint').innerText = MODE_HINTS[blockMode] || MODE_HINTS.both;
+            const killBtn = document.getElementById('btn-all');
+            if (!globalState) {
+                killBtn.innerHTML = `<i class="fas fa-radiation"></i> Kill All (${modeLabel(blockMode)})`;
+            }
+        }
+
+        async function setBlockMode(mode) {
+            try {
+                const res = await fetch('/api/mode', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ mode })
+                });
+                const data = await res.json();
+                if (data.status === 'success') {
+                    blockMode = mode;
+                    Object.keys(deviceModes).forEach(k => delete deviceModes[k]);
+                    devices.forEach(d => { d.mode = mode; });
+                    refreshModeUI();
+                    renderDevices();
+                    toast(data.message, 'success');
+                } else {
+                    toast(data.message || 'Failed to change mode', 'error');
+                }
+            } catch (e) {
+                toast('Failed to change blocking mode', 'error');
+            }
+        }
 
         async function scan() {
             const btn = document.getElementById('btn-scan');
-            btn.classList.add('scanning');
+            btn.disabled = true;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Scanning...';
-            
             try {
                 const res = await fetch('/api/scan');
                 const data = await res.json();
-                devices = data.devices || [];
-                handleSearch(); // Triggers render with current filter/sort
+                if (data.mode) blockMode = data.mode;
+                devices = (data.devices || []).map(dev => {
+                    if (!dev.attacking && deviceModes[dev.mac]) dev.mode = deviceModes[dev.mac];
+                    if (!dev.mode) dev.mode = blockMode;
+                    return dev;
+                });
                 document.getElementById('device-count').innerText = devices.length;
-                if (devices.length > 0) {
-                    const gateway = devices[0].ip.split('.').slice(0,3).join('.') + '.1';
-                    document.getElementById('net-label').innerText = "Gateway detected: " + gateway;
-                }
+                document.getElementById('net-label').innerHTML =
+                    `<i class="fas fa-network-wired"></i> Gateway detected: ${esc(data.gateway || 'unknown')}`;
+                document.getElementById('scan-time').innerText =
+                    'Last scan ' + new Date().toLocaleTimeString();
+                refreshModeUI();
+                handleSearch();
             } catch (e) {
-                console.error(e);
+                toast('Network scan failed', 'error');
             } finally {
-                btn.classList.remove('scanning');
+                btn.disabled = false;
                 btn.innerHTML = '<i class="fas fa-sync-alt"></i> Scan';
             }
         }
 
         function handleSearch() {
-            const query = document.getElementById('search-input').value.toLowerCase();
-            filteredDevices = devices.filter(d => 
-                d.name.toLowerCase().includes(query) || 
-                d.ip.includes(query) || 
-                d.mac.toLowerCase().includes(query)
+            const query = document.getElementById('search-input').value.toLowerCase().trim();
+            filteredDevices = devices.filter(d =>
+                (d.name || '').toLowerCase().includes(query) ||
+                (d.vendor || '').toLowerCase().includes(query) ||
+                (d.ip || '').includes(query) ||
+                (d.mac || '').toLowerCase().includes(query)
             );
-            handleSort(); 
+            handleSort();
         }
 
         function handleSort() {
             const criteria = document.getElementById('sort-select').value;
             filteredDevices.sort((a, b) => {
                 if (criteria === 'ip') {
-                    const numA = a.ip.split('.').map(n => n.padStart(3,'0')).join('.');
-                    const numB = b.ip.split('.').map(n => n.padStart(3,'0')).join('.');
+                    const numA = a.ip.split('.').map(n => n.padStart(3, '0')).join('.');
+                    const numB = b.ip.split('.').map(n => n.padStart(3, '0')).join('.');
                     return numA.localeCompare(numB);
                 }
-                if (criteria === 'name') return a.name.localeCompare(b.name);
+                if (criteria === 'name') return (a.name || '').localeCompare(b.name || '');
                 if (criteria === 'speed') return (b.bandwidth || 0) - (a.bandwidth || 0);
                 if (criteria === 'status') return (b.attacking ? 1 : 0) - (a.attacking ? 1 : 0);
                 return 0;
@@ -229,71 +550,84 @@
             renderDevices();
         }
 
+        function statusBadge(dev) {
+            if (dev.attacking) {
+                return `<span class="status-badge badge-mitm" id="badge-${dev.mac.replace(/:/g, '-')}"><i class="fas fa-ban"></i> Blocked · ${esc(modeLabel(dev.mode))}</span>`;
+            }
+            return `<span class="status-badge badge-online" id="badge-${dev.mac.replace(/:/g, '-')}"><i class="fas fa-wifi"></i> Online</span>`;
+        }
+
         function renderDevices() {
             const grid = document.getElementById('device-grid');
+            if (!filteredDevices.length) {
+                grid.innerHTML = `<div class="empty-state"><i class="fas fa-satellite-dish"></i><p>No devices match the current filter. Run a scan to discover devices on the network.</p></div>`;
+                return;
+            }
             grid.innerHTML = filteredDevices.map(dev => {
-                let statusBadge = '<span class="status-badge badge-online">Online</span>';
-                if (dev.attacking) statusBadge = '<span class="status-badge badge-mitm">MITM Active</span>';
-
+                const key = dev.mac.replace(/:/g, '-');
+                const mode = dev.mode || blockMode;
                 return `
-                <div class="device-card ${dev.attacking ? 'attacking' : ''}" id="card-${dev.mac.replace(/:/g,'-')}">
-                    <div class="toggle-switch">
-                        <label class="switch">
-                            <input type="checkbox" ${dev.attacking ? 'checked' : ''} onchange="toggleDevice('${dev.ip}', '${dev.mac}', this.checked)">
-                            <span class="slider"></span>
-                        </label>
-                    </div>
-                    <div class="device-header">
-                        <div class="device-icon">
-                            <i class="fas fa-${dev.icon || 'laptop'}"></i>
-                        </div>
+                <div class="device-card ${dev.attacking ? 'attacking' : ''}" id="card-${key}">
+                    <div class="device-top">
+                        <div class="device-icon"><i class="fas fa-${esc(dev.icon || 'laptop')}"></i></div>
                         <div class="device-title">
                             <div class="device-name">
-                                ${dev.name} 
-                                <i class="fas fa-edit" onclick="editNickname('${dev.mac}', '${dev.name}', '${dev.icon}')" style="cursor:pointer; font-size:0.8rem; opacity:0.6;"></i>
+                                <span class="device-name-text">${esc(dev.name || 'Unknown Device')}</span>
+                                <i class="fas fa-pen edit-icon" onclick="editNickname('${esc(dev.mac)}')" title="Edit device"></i>
                             </div>
-                            <div class="device-vendor">${dev.vendor}</div>
-                            ${statusBadge}
+                            <div class="device-vendor">${esc(dev.vendor || 'Unknown Vendor')}</div>
+                            <div class="badge-row" id="badges-${key}">${statusBadge(dev)}</div>
+                        </div>
+                        <div class="toggle-switch">
+                            <label class="switch" title="Toggle block">
+                                <input type="checkbox" ${dev.attacking ? 'checked' : ''} onchange="toggleDevice('${esc(dev.ip)}', '${esc(dev.mac)}', this.checked)">
+                                <span class="slider"></span>
+                            </label>
                         </div>
                     </div>
                     <div class="device-body">
-                        <div><span class="label">IP Address</span>${dev.ip}</div>
-                        <div><span class="label">MAC Address</span>${dev.mac}</div>
+                        <div class="row"><span class="label">IP Address</span><span class="mono">${esc(dev.ip)}</span></div>
+                        <div class="row"><span class="label">MAC Address</span><span class="mono">${esc(dev.mac)}</span></div>
+                        <div class="row">
+                            <span class="label">Block Type</span>
+                            <select class="device-mode-select" onchange="changeDeviceMode('${esc(dev.ip)}', '${esc(dev.mac)}', this.value)">
+                                <option value="ipv4" ${mode === 'ipv4' ? 'selected' : ''}>IPv4 only</option>
+                                <option value="ipv6" ${mode === 'ipv6' ? 'selected' : ''}>IPv6 only</option>
+                                <option value="both" ${mode === 'both' ? 'selected' : ''}>Both</option>
+                            </select>
+                        </div>
                     </div>
                     <div class="bandwidth-section">
-                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <div class="bandwidth-head">
                             <span class="label">Real-time Traffic</span>
-                            <span class="bandwidth-val" id="bw-${dev.mac.replace(/:/g,'-')}">${dev.bandwidth || 0} KB/s</span>
+                            <span class="bandwidth-val" id="bw-${key}">${dev.bandwidth || 0} KB/s</span>
                         </div>
                         <div class="sparkline-container">
-                            <canvas id="chart-${dev.mac.replace(/:/g,'-')}"></canvas>
+                            <canvas id="chart-${key}"></canvas>
                         </div>
                     </div>
-                </div>
-            `}).join('');
-            
+                </div>`;
+            }).join('');
             filteredDevices.forEach(dev => initChart(dev.mac));
         }
 
         function initChart(mac) {
-            const id = 'chart-' + mac.replace(/:/g,'-');
+            const id = 'chart-' + mac.replace(/:/g, '-');
             const canvas = document.getElementById(id);
             if (!canvas) return;
             const ctx = canvas.getContext('2d');
-            
             if (charts[mac]) charts[mac].destroy();
-            
             charts[mac] = new Chart(ctx, {
                 type: 'line',
                 data: {
                     labels: Array(20).fill(''),
                     datasets: [{
                         data: Array(20).fill(0),
-                        borderColor: '#00f2fe',
+                        borderColor: '#22d3ee',
                         borderWidth: 2,
                         pointRadius: 0,
                         fill: true,
-                        backgroundColor: 'rgba(0, 242, 254, 0.1)',
+                        backgroundColor: 'rgba(34, 211, 238, 0.10)',
                         tension: 0.4
                     }]
                 },
@@ -305,33 +639,74 @@
             });
         }
 
-        async function toggleDevice(ip, mac, state) {
-            const card = document.getElementById('card-' + mac.replace(/:/g,'-'));
-            if (state) card.classList.add('attacking');
-            else card.classList.remove('attacking');
-            
-            await fetch('/api/toggle', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ ip, mac, state })
-            });
+        function applyCardState(dev) {
+            const key = dev.mac.replace(/:/g, '-');
+            const card = document.getElementById('card-' + key);
+            const badges = document.getElementById('badges-' + key);
+            if (card) card.classList.toggle('attacking', !!dev.attacking);
+            if (badges) badges.innerHTML = statusBadge(dev);
+            const input = card?.querySelector('input[type="checkbox"]');
+            if (input) input.checked = !!dev.attacking;
+        }
+
+        function changeDeviceMode(ip, mac, mode) {
+            const dev = devices.find(d => d.mac === mac);
+            if (!dev) return;
+            dev.mode = mode;
+            deviceModes[mac] = mode;
+            if (dev.attacking) {
+                toggleDevice(ip, mac, true, mode);
+            } else {
+                applyCardState(dev);
+                toast(`Block type for ${dev.name} set to ${modeLabel(mode)}`, 'info');
+            }
+        }
+
+        async function toggleDevice(ip, mac, state, mode) {
+            const dev = devices.find(d => d.mac === mac);
+            if (!dev) return;
+            if (mode) dev.mode = mode;
+            const chosenMode = dev.mode || blockMode;
+            dev.attacking = state;
+            applyCardState(dev);
+            try {
+                const res = await fetch('/api/toggle', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ ip, mac, state, mode: chosenMode })
+                });
+                if (!res.ok) throw new Error('request failed');
+                toast(state ? `Blocking ${dev.name} (${modeLabel(chosenMode)})` : `Restored ${dev.name}`, state ? 'info' : 'success');
+            } catch (e) {
+                dev.attacking = !state;
+                applyCardState(dev);
+                toast('Failed to update device state', 'error');
+            }
         }
 
         async function toggleAll() {
             if (!globalState) {
-                if (!confirm("⚠️ This will DISCONNECT EVERYONE on the network. Are you sure?")) return;
+                if (!confirm(`Block all devices using ${modeLabel(blockMode)}?`)) return;
             }
-            globalState = !globalState;
-            const btn = document.getElementById('btn-all');
-            btn.classList.toggle('active', globalState);
-            btn.innerHTML = globalState ? '<i class="fas fa-shield-alt"></i> Restore All' : '<i class="fas fa-radiation"></i> Kill All';
-            
-            await fetch('/api/toggle_all', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ state: globalState, devices: devices })
-            });
-            scan();
+            const nextState = !globalState;
+            try {
+                const res = await fetch('/api/toggle_all', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ state: nextState, devices, mode: blockMode })
+                });
+                if (!res.ok) throw new Error('request failed');
+                globalState = nextState;
+                const btn = document.getElementById('btn-all');
+                btn.classList.toggle('active', globalState);
+                btn.innerHTML = globalState
+                    ? '<i class="fas fa-shield-alt"></i> Restore All'
+                    : `<i class="fas fa-radiation"></i> Kill All (${modeLabel(blockMode)})`;
+                toast(globalState ? 'All devices blocked' : 'All devices restored', globalState ? 'info' : 'success');
+                scan();
+            } catch (e) {
+                toast('Failed to update all devices', 'error');
+            }
         }
 
         function selectIcon(icon) {
@@ -341,11 +716,13 @@
             });
         }
 
-        function editNickname(mac, name, icon) {
+        function editNickname(mac) {
+            const dev = devices.find(d => d.mac === mac);
+            if (!dev) return;
             selectedMac = mac;
-            document.getElementById('nickname-input').value = name;
+            document.getElementById('nickname-input').value = dev.name || '';
             document.getElementById('modal').style.display = 'flex';
-            selectIcon(icon || 'laptop');
+            selectIcon(dev.icon || 'laptop');
         }
 
         function closeModal() {
@@ -353,248 +730,132 @@
         }
 
         async function saveNickname() {
-            const name = document.getElementById('nickname-input').value;
-            await fetch('/api/nickname', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ mac: selectedMac, name: name, icon: selectedIcon })
-            });
-            closeModal();
-            scan();
+            const name = document.getElementById('nickname-input').value.trim() || 'Unknown Device';
+            try {
+                await fetch('/api/nickname', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ mac: selectedMac, name, icon: selectedIcon })
+                });
+                closeModal();
+                toast('Device details saved', 'success');
+                scan();
+            } catch (e) {
+                toast('Failed to save device details', 'error');
+            }
         }
 
         async function updateStatus() {
             try {
                 const res = await fetch('/api/status');
                 const data = await res.json();
-                
-                if (data.status === 'success') {
-                    for (const [ip, bw] of Object.entries(data.bandwidth)) {
-                        const dev = devices.find(d => d.ip === ip);
-                        if (dev && charts[dev.mac]) {
-                            const label = document.getElementById('bw-' + dev.mac.replace(/:/g,'-'));
-                            if (label) label.innerText = bw + " KB/s";
-                            
-                            const chart = charts[dev.mac];
-                            chart.data.datasets[0].data.push(bw);
-                            chart.data.datasets[0].data.shift();
-                            chart.update('none');
-                        }
-                    }
-                    
-                    if (data.global_state !== globalState) {
-                        globalState = data.global_state;
-                        const btn = document.getElementById('btn-all');
-                        btn.classList.toggle('active', globalState);
-                        btn.innerHTML = globalState ? '<i class="fas fa-shield-alt"></i> Restore All' : '<i class="fas fa-biohazard"></i> Cut All Devices';
+                if (data.status !== 'success') return;
+
+                if (data.mode && data.mode !== blockMode) {
+                    blockMode = data.mode;
+                    refreshModeUI();
+                }
+
+                for (const [ip, bw] of Object.entries(data.bandwidth || {})) {
+                    const dev = devices.find(d => d.ip === ip);
+                    if (!dev) continue;
+                    const key = dev.mac.replace(/:/g, '-');
+                    const label = document.getElementById('bw-' + key);
+                    if (label) label.innerText = bw + ' KB/s';
+                    if (charts[dev.mac]) {
+                        const chart = charts[dev.mac];
+                        chart.data.datasets[0].data.push(bw);
+                        chart.data.datasets[0].data.shift();
+                        chart.update('none');
                     }
                 }
-            } catch (e) {}
+
+                const blocked = new Set(data.blocked || []);
+                const targetModes = data.target_modes || {};
+                devices.forEach(dev => {
+                    const attacking = data.global_state || blocked.has(dev.ip);
+                    const mode = targetModes[dev.ip] || dev.mode || blockMode;
+                    if (dev.attacking !== attacking || (attacking && dev.mode !== mode)) {
+                        dev.attacking = attacking;
+                        dev.mode = mode;
+                        applyCardState(dev);
+                    }
+                });
+
+                if (data.global_state !== globalState) {
+                    globalState = data.global_state;
+                    const btn = document.getElementById('btn-all');
+                    btn.classList.toggle('active', globalState);
+                    btn.innerHTML = globalState
+                        ? '<i class="fas fa-shield-alt"></i> Restore All'
+                        : `<i class="fas fa-radiation"></i> Kill All (${modeLabel(blockMode)})`;
+                }
+            } catch (e) { /* ignore transient poll errors */ }
         }
+
+        async function startPeriodic() {
+            const interval = parseInt(document.getElementById('periodic-interval').value, 10);
+            if (!interval || interval < 1) { toast('Enter a valid interval in seconds', 'error'); return; }
+            try {
+                const res = await fetch('/api/set_periodic', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ interval })
+                });
+                const data = await res.json();
+                toast(data.message, data.status === 'success' ? 'success' : 'error');
+            } catch (e) { toast('Failed to start periodic scan', 'error'); }
+        }
+
+        async function stopPeriodic() {
+            try {
+                const res = await fetch('/api/stop_periodic', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'}
+                });
+                const data = await res.json();
+                toast(data.message, data.status === 'success' ? 'success' : 'error');
+                globalState = false;
+                scan();
+            } catch (e) { toast('Failed to stop periodic scan', 'error'); }
+        }
+
+        async function pulseAttack() {
+            const duration = parseInt(document.getElementById('pulse-duration').value, 10);
+            if (!duration || duration < 1) { toast('Enter a valid pulse duration', 'error'); return; }
+            try {
+                await fetch('/api/set_pulse', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ duration })
+                });
+                const res = await fetch('/api/pulse', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'}
+                });
+                const data = await res.json();
+                toast(data.message, data.status === 'success' ? 'success' : 'error');
+                if (data.status === 'success') {
+                    globalState = true;
+                    setTimeout(scan, 2000);
+                    setTimeout(() => { globalState = false; scan(); }, (duration + 1) * 1000);
+                }
+            } catch (e) { toast('Failed to trigger pulse attack', 'error'); }
+        }
+
+        async function scanAndAttack() {
+            try {
+                const res = await fetch('/api/scan_and_attack', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'}
+                });
+                const data = await res.json();
+                toast(data.message, data.status === 'success' ? 'success' : 'error');
+                if (data.status === 'success') scan();
+            } catch (e) { toast('Scan and attack failed', 'error'); }
+        }
+
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target.id === 'modal') closeModal();
+        });
 
         setInterval(updateStatus, 1500);
         window.onload = scan;
-    
-        // Start/Stop Periodic Scan
-        let periodicRunning = false;
-        function togglePeriodic() {
-            const interval = document.getElementById('periodic-interval').value;
-            const btn = document.getElementById('periodic-btn');
-            
-            if (!periodicRunning) {
-                // Start periodic scan
-                fetch('/api/set_periodic', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({interval: parseInt(interval)})
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.status) {
-                        periodicRunning = true;
-                        btn.innerHTML = 'Stop Periodic';
-                        alert(data.message);
-                    } else {
-                        alert(data.message);
-                    }
-                })
-            } else {
-                // Stop periodic scan
-                fetch('/api/stop_periodic', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'}
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.status) {
-                        periodicRunning = false;
-                        btn.innerHTML = 'Start Periodic';
-                        alert(data.message);
-                    } else {
-                        alert(data.message);
-                    }
-                });
-            }
-        }
-        
-        // Stop Periodic Scan
-        function stopPeriodic() {
-            fetch('/api/stop_periodic', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'}
-            })
-            .then(response => response.json())
-            .then(data => {
-                alert(data.message);
-            });
-        }
-        
-        // Pulse Attack Toggle
-        let pulseRunning = false;
-        function togglePulse() {
-            const duration = document.getElementById('pulse-duration').value;
-            const btn = document.getElementById('pulse-btn');
-            
-            if (!pulseRunning) {
-                // Set pulse duration and start pulse attack
-                fetch('/api/set_pulse', {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({duration: parseInt(duration)})
-                })
-                .then(response => response.json())
-                .then(data => {
-                    if (data.status) {
-                        pulseRunning = true;
-                        btn.innerHTML = 'Stop Pulse';
-                        // Auto-start pulse attack after short delay
-                        setTimeout(startPulseAttack, 500);
-                    } else {
-                        alert(data.message);
-                    }
-                })
-            } else {
-                alert('Pulse mode is active. The pulse will auto-restore after the duration setting.');
-            }
-        }
-        
-        // Pulse Attack
-        function startPulseAttack() {
-            fetch('/api/pulse', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'}
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status) {
-                    alert(data.message);
-                    // Refresh status after delay
-                    setTimeout(scan, 2000);
-                } else {
-                    alert(data.message);
-                }
-            });
-        }
-        
-        // Scan and Attack New Devices
-        function scanAndAttack() {
-            fetch('/api/scan_and_attack', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'}
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status) {
-                    alert(data.message);
-                    scan();
-                } else {
-                    alert(data.message);
-                }
-            });
-        }
-
-
-        // Start Periodic Scan
-        function startPeriodic() {
-            const interval = document.getElementById('periodic-interval').value;
-            fetch('/api/set_periodic', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({interval: parseInt(interval)})
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status) {
-                    alert(data.message);
-                } else {
-                    alert(data.message);
-                }
-            });
-        }
-        
-        // Stop Periodic Scan
-        function stopPeriodic() {
-            fetch('/api/stop_periodic', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'}
-            })
-            .then(response => response.json())
-            .then(data => {
-                alert(data.message);
-            });
-        }
-        
-        // Set Pulse Duration
-        function setPulseDuration() {
-            const duration = document.getElementById('pulse-duration').value;
-            fetch('/api/set_pulse', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({duration: parseInt(duration)})
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status) {
-                    alert(data.message);
-                    setTimeout(startPulseAttack, 500);
-                } else {
-                    alert(data.message);
-                }
-            });
-        }
-        
-        // Pulse Attack
-        function startPulseAttack() {
-            fetch('/api/pulse', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'}
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status) {
-                    alert(data.message);
-                    setTimeout(scan, 2000);
-                } else {
-                    alert(data.message);
-                }
-            });
-        }
-        
-        // Scan and Attack New Devices
-        function scanAndAttack() {
-            fetch('/api/scan_and_attack', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'}
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status) {
-                    alert(data.message);
-                    scan();
-                } else {
-                    alert(data.message);
-                }
-            });
-        }
-
-</script>
+    </script>
+</body>
+</html>

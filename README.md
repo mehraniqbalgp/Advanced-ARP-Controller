@@ -7,7 +7,8 @@ Advanced ARP Controller is a powerful, web-based and CLI-based network managemen
 - **Device Discovery:** Scans the local subnet for active devices and resolves their MAC addresses.
 - **Intelligent Fingerprinting:** Detects vendors from MAC OUI and assigns visual icons (mobile, laptop, TV, gaming console).
 - **Network Control:** Instantly cut or restore internet access to specific devices.
-- **Advanced Blocking:** Includes ARP Spoofing, DNS Interception, and DHCP Starvation to ensure devices cannot communicate.
+- **Selective Stack Blocking:** Choose IPv4 only, IPv6 only, or Both per device (or globally) from the dashboard.
+- **Advanced Blocking:** ARP/NDP poisoning, IPv6 Router Advertisement interception, DNS blocking, DHCP NAKs, and active TCP/UDP session resets.
 - **Bandwidth Monitoring:** Live tracking of network bandwidth usage per device.
 
 ---
