@@ -2,6 +2,10 @@ venv/
 __pycache__/
 *.pyc
 .DS_Store
+auth.json
+.secret_key
+audit.log
+blocklist.json
 *.md
 !README.md
 !implmentation_plan.md

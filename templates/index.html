@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <title>Advanced ARP Controller</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
@@ -159,6 +160,24 @@
             box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.08);
         }
         .mode-hint { font-size: 0.76rem; color: var(--muted); }
+        .profile-input {
+            height: 36px; border-radius: 9px; border: 1px solid var(--border);
+            background: rgba(2, 6, 16, 0.55); color: var(--text); padding: 0 0.65rem;
+            font-size: 0.78rem; outline: none; min-width: 130px;
+        }
+        .profile-input:focus { border-color: rgba(34, 211, 238, 0.55); }
+        .profile-input.wide { min-width: 190px; }
+        .profile-controls { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+        .profile-controls.hidden { display: none; }
+        .device-profile-select {
+            height: 28px; border-radius: 8px; border: 1px solid var(--border);
+            background: rgba(2, 6, 16, 0.55); color: var(--text); font-size: 0.72rem; padding: 0 0.35rem; outline: none; cursor: pointer;
+        }
+        .device-profile-select:focus { border-color: rgba(34, 211, 238, 0.5); }
+        .badge-random { background: rgba(251, 191, 36, 0.10); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.25); }
+        .badge-v6 { background: rgba(167, 139, 250, 0.10); color: var(--violet); border: 1px solid rgba(167, 139, 250, 0.25); }
+        .v6-row { display: none; }
+        .v6-row.visible { display: flex; }
 
         /* Quick actions */
         .quick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.85rem; margin-top: 1rem; }
@@ -264,7 +283,7 @@
         .empty-state p { font-size: 0.86rem; }
 
         /* Modal */
-        #modal {
+        #modal, #password-modal {
             display: none; position: fixed; inset: 0; background: rgba(2, 6, 16, 0.82);
             z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(8px); padding: 1rem;
         }
@@ -280,6 +299,9 @@
             background: rgba(2, 6, 16, 0.55); color: var(--text); margin: 1.1rem 0; font-size: 0.9rem; outline: none;
         }
         .modal-input:focus { border-color: rgba(34, 211, 238, 0.55); }
+        .password-form .modal-input { margin: 0.65rem 0; }
+        .password-form .modal-input:first-of-type { margin-top: 1.1rem; }
+        .password-error { color: #fca5a5; font-size: 0.78rem; min-height: 1.1rem; margin: 0.1rem 0 0.55rem; }
         .icon-picker { display: flex; gap: 0.6rem; justify-content: center; margin-bottom: 1.1rem; flex-wrap: wrap; }
         .icon-option {
             width: 42px; height: 42px; display: grid; place-items: center; border-radius: 11px;
@@ -348,6 +370,15 @@
                 <button onclick="toggleAll()" class="btn-danger" id="btn-all">
                     <i class="fas fa-radiation"></i> Kill All
                 </button>
+                <button onclick="panicRestore()" class="btn-danger" id="btn-panic" title="Restore ARP/NDP, clear firewall rules and stop all blocks">
+                    <i class="fas fa-bomb"></i> Panic Restore
+                </button>
+                <button onclick="openPasswordModal()" class="btn-ghost" id="btn-change-password" title="Change dashboard password">
+                    <i class="fas fa-key"></i> Change Password
+                </button>
+                <button onclick="logout()" class="btn-ghost" id="btn-logout">
+                    <i class="fas fa-right-from-bracket"></i> Logout
+                </button>
             </div>
 
             <div class="mode-row">
@@ -358,6 +389,25 @@
                     <button class="mode-btn active" data-mode="both" onclick="setBlockMode('both')"><i class="fas fa-layer-group"></i>Both</button>
                 </div>
                 <div class="mode-hint" id="mode-hint">IPv4 ARP + IPv6 NDP/RA poisoning, DNS, DHCP and session resets.</div>
+            </div>
+
+            <div class="mode-row">
+                <div class="mode-label"><i class="fas fa-filter"></i> Blocking Profile</div>
+                <div class="profile-controls">
+                    <select id="profile-select" class="profile-input" onchange="onProfileChange()" aria-label="Blocking profile">
+                        <option value="all">Everything</option>
+                        <option value="internet">Internet only</option>
+                        <option value="lan">LAN only</option>
+                        <option value="dns">DNS only</option>
+                        <option value="ports">Custom ports</option>
+                        <option value="allowlist">Everything except allowlist</option>
+                    </select>
+                    <input id="ports-input" class="profile-input" placeholder="Block ports: 80,443" aria-label="Ports to block">
+                    <input id="allow-ports-input" class="profile-input" placeholder="Allow ports: 53,443" aria-label="Allowed ports">
+                    <input id="allow-ips-input" class="profile-input wide" placeholder="Allow IPs/CIDR: 1.1.1.1,10.0.0.0/8" aria-label="Allowed IPs">
+                    <button onclick="applyProfile()" class="btn-ghost btn-small" id="btn-apply-profile"><i class="fas fa-check"></i> Apply</button>
+                </div>
+                <div class="mode-hint" id="profile-hint">Block all traffic to/from selected devices.</div>
             </div>
 
             <div class="quick-grid">
@@ -420,9 +470,40 @@
         </div>
     </div>
 
+    <div id="password-modal">
+        <div class="modal-content">
+            <h3>Change Password</h3>
+            <p class="modal-sub">Enter your current password and choose a new one (at least 8 characters).</p>
+            <form class="password-form" onsubmit="event.preventDefault(); changePassword()">
+                <input type="password" id="current-password" class="modal-input" placeholder="Current password" autocomplete="current-password" required>
+                <input type="password" id="new-password" class="modal-input" placeholder="New password (min. 8 characters)" autocomplete="new-password" minlength="8" required>
+                <input type="password" id="confirm-password" class="modal-input" placeholder="Confirm new password" autocomplete="new-password" minlength="8" required>
+                <div class="password-error" id="password-error" role="alert"></div>
+                <div class="modal-footer">
+                    <button type="button" onclick="closePasswordModal()" class="btn-ghost btn-small">Cancel</button>
+                    <button type="submit" class="btn-primary btn-small" id="btn-save-password">Update Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="toasts"></div>
 
     <script>
+        const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
+        const nativeFetch = window.fetch.bind(window);
+        window.fetch = function(url, options = {}) {
+            const opts = Object.assign({}, options);
+            const method = (opts.method || 'GET').toUpperCase();
+            if (method !== 'GET') {
+                opts.headers = Object.assign({}, opts.headers || {}, {'X-CSRF-Token': CSRF_TOKEN});
+            }
+            return nativeFetch(url, opts).then(res => {
+                if (res.status === 401) window.location = '/login';
+                return res;
+            });
+        };
+
         let devices = [];
         let filteredDevices = [];
         let charts = {};
@@ -430,7 +511,12 @@
         let selectedIcon = 'laptop';
         let globalState = false;
         let blockMode = 'both';
-        let deviceModes = {};
+        let blockProfile = 'all';
+        let blockPorts = [];
+        let blockAllowPorts = [];
+        let blockAllowIps = [];
+        let lastEventSeq = 0;
+        let eventsInitialized = false;
 
         const MODE_LABELS = { ipv4: 'IPv4', ipv6: 'IPv6', both: 'Both' };
         const MODE_HINTS = {
@@ -438,6 +524,162 @@
             ipv6: 'IPv6 NDP/RA poisoning + IPv6 session resets only. IPv4 stays untouched.',
             both: 'IPv4 ARP + IPv6 NDP/RA poisoning, DNS, DHCP and session resets.'
         };
+        const PROFILE_LABELS = {
+            all: 'Everything', internet: 'Internet only', lan: 'LAN only',
+            dns: 'DNS only', ports: 'Custom ports', allowlist: 'Allowlist'
+        };
+        const PROFILE_HINTS = {
+            all: 'Drop all traffic to/from selected devices.',
+            internet: 'Allow LAN traffic, block internet (including DNS) with kernel rules.',
+            lan: 'Block LAN peers while allowing gateway/internet access.',
+            dns: 'Forward other traffic but drop DNS (ports 53 and 853).',
+            ports: 'Drop only the configured TCP/UDP ports (both directions).',
+            allowlist: 'Drop everything except the allowed ports and IP/CIDR ranges.'
+        };
+
+        function parseList(value) {
+            return String(value || '').split(',').map(v => v.trim()).filter(Boolean);
+        }
+
+        function setInputValue(id, value) {
+            const el = document.getElementById(id);
+            if (el && document.activeElement !== el) el.value = value;
+        }
+
+        function refreshProfileUI() {
+            const select = document.getElementById('profile-select');
+            if (select && document.activeElement !== select) select.value = blockProfile;
+            setInputValue('ports-input', (blockPorts || []).join(','));
+            setInputValue('allow-ports-input', (blockAllowPorts || []).join(','));
+            setInputValue('allow-ips-input', (blockAllowIps || []).join(','));
+            const hint = document.getElementById('profile-hint');
+            if (hint) hint.innerText = PROFILE_HINTS[blockProfile] || PROFILE_HINTS.all;
+            const portsInput = document.getElementById('ports-input');
+            const allowPortsInput = document.getElementById('allow-ports-input');
+            const allowIpsInput = document.getElementById('allow-ips-input');
+            if (portsInput) portsInput.style.display = blockProfile === 'ports' ? '' : 'none';
+            if (allowPortsInput) allowPortsInput.style.display = blockProfile === 'allowlist' ? '' : 'none';
+            if (allowIpsInput) allowIpsInput.style.display = blockProfile === 'allowlist' ? '' : 'none';
+        }
+
+        function profileLabel(profile) {
+            return PROFILE_LABELS[profile] || profile || 'Everything';
+        }
+
+        function onProfileChange() {
+            const profile = document.getElementById('profile-select').value;
+            blockProfile = profile;
+            refreshProfileUI();
+        }
+
+        async function applyProfile() {
+            const profile = document.getElementById('profile-select').value;
+            const ports = parseList(document.getElementById('ports-input').value).map(Number);
+            const allowPorts = parseList(document.getElementById('allow-ports-input').value).map(Number);
+            const allowIps = parseList(document.getElementById('allow-ips-input').value);
+            try {
+                const res = await fetch('/api/profile', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({profile, ports, allow_ports: allowPorts, allow_ips: allowIps})
+                });
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') throw new Error(data.message || 'Failed');
+                blockProfile = profile;
+                blockPorts = ports;
+                blockAllowPorts = allowPorts;
+                blockAllowIps = allowIps;
+                refreshProfileUI();
+                toast(data.message || 'Profile applied', 'success');
+                scan();
+            } catch (e) {
+                toast(e.message || 'Failed to apply profile', 'error');
+            }
+        }
+
+        function profileOptions(selected) {
+            return Object.keys(PROFILE_LABELS).map(value =>
+                `<option value="${value}" ${value === selected ? 'selected' : ''}>${esc(PROFILE_LABELS[value])}</option>`
+            ).join('');
+        }
+
+        async function panicRestore() {
+            if (!confirm('Panic Restore: immediately restore all ARP/NDP tables, clear firewall rules and stop every block?')) return;
+            try {
+                const res = await fetch('/api/panic', {method: 'POST'});
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') throw new Error(data.message || 'Panic restore failed');
+                globalState = false;
+                toast(data.message || 'All targets restored', 'success');
+                scan();
+            } catch (e) {
+                toast(e.message || 'Panic restore failed', 'error');
+            }
+        }
+
+        async function logout() {
+            try {
+                await fetch('/logout', {method: 'POST'});
+            } finally {
+                window.location = '/login';
+            }
+        }
+
+        function openPasswordModal() {
+            document.getElementById('current-password').value = '';
+            document.getElementById('new-password').value = '';
+            document.getElementById('confirm-password').value = '';
+            document.getElementById('password-error').textContent = '';
+            document.getElementById('password-modal').style.display = 'flex';
+            setTimeout(() => document.getElementById('current-password').focus(), 0);
+        }
+
+        function closePasswordModal() {
+            document.getElementById('password-modal').style.display = 'none';
+            document.getElementById('current-password').value = '';
+            document.getElementById('new-password').value = '';
+            document.getElementById('confirm-password').value = '';
+            document.getElementById('password-error').textContent = '';
+        }
+
+        async function changePassword() {
+            const current = document.getElementById('current-password').value;
+            const next = document.getElementById('new-password').value;
+            const confirm = document.getElementById('confirm-password').value;
+            const errorEl = document.getElementById('password-error');
+            errorEl.textContent = '';
+            if (!current) {
+                errorEl.textContent = 'Current password is required.';
+                return;
+            }
+            if (next.length < 8) {
+                errorEl.textContent = 'New password must be at least 8 characters.';
+                return;
+            }
+            if (next !== confirm) {
+                errorEl.textContent = 'New password and confirmation do not match.';
+                return;
+            }
+            const btn = document.getElementById('btn-save-password');
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/change_password', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({current_password: current, new_password: next})
+                });
+                let data = {};
+                try { data = await res.json(); } catch (e) {}
+                if (!res.ok || data.status !== 'success') {
+                    errorEl.textContent = data.message || 'Failed to change password.';
+                    return;
+                }
+                closePasswordModal();
+                toast(data.message || 'Password changed successfully.', 'success');
+            } catch (e) {
+                errorEl.textContent = 'Failed to change password.';
+            } finally {
+                btn.disabled = false;
+            }
+        }
 
         function esc(value) {
             return String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -502,10 +744,12 @@
             try {
                 const res = await fetch('/api/scan');
                 const data = await res.json();
+                if (!res.ok || data.status !== 'success') throw new Error(data.message || 'Scan failed');
                 if (data.mode) blockMode = data.mode;
+                if (data.profile) blockProfile = data.profile;
                 devices = (data.devices || []).map(dev => {
-                    if (!dev.attacking && deviceModes[dev.mac]) dev.mode = deviceModes[dev.mac];
                     if (!dev.mode) dev.mode = blockMode;
+                    if (!dev.profile) dev.profile = blockProfile;
                     return dev;
                 });
                 document.getElementById('device-count').innerText = devices.length;
@@ -514,6 +758,7 @@
                 document.getElementById('scan-time').innerText =
                     'Last scan ' + new Date().toLocaleTimeString();
                 refreshModeUI();
+                refreshProfileUI();
                 handleSearch();
             } catch (e) {
                 toast('Network scan failed', 'error');
@@ -551,10 +796,11 @@
         }
 
         function statusBadge(dev) {
+            const random = dev.randomized ? `<span class="status-badge badge-random"><i class="fas fa-shuffle"></i> Random MAC</span>` : '';
             if (dev.attacking) {
-                return `<span class="status-badge badge-mitm" id="badge-${dev.mac.replace(/:/g, '-')}"><i class="fas fa-ban"></i> Blocked · ${esc(modeLabel(dev.mode))}</span>`;
+                return `<span class="status-badge badge-mitm" id="badge-${dev.mac.replace(/:/g, '-')}"><i class="fas fa-ban"></i> Blocked · ${esc(modeLabel(dev.mode))} · ${esc(profileLabel(dev.profile))}</span>${random}`;
             }
-            return `<span class="status-badge badge-online" id="badge-${dev.mac.replace(/:/g, '-')}"><i class="fas fa-wifi"></i> Online</span>`;
+            return `<span class="status-badge badge-online" id="badge-${dev.mac.replace(/:/g, '-')}"><i class="fas fa-wifi"></i> Online</span>${random}`;
         }
 
         function renderDevices() {
@@ -572,7 +818,7 @@
                         <div class="device-icon"><i class="fas fa-${esc(dev.icon || 'laptop')}"></i></div>
                         <div class="device-title">
                             <div class="device-name">
-                                <span class="device-name-text">${esc(dev.name || 'Unknown Device')}</span>
+                                <span class="device-name-text" id="name-${key}">${esc(dev.name || 'Unknown Device')}</span>
                                 <i class="fas fa-pen edit-icon" onclick="editNickname('${esc(dev.mac)}')" title="Edit device"></i>
                             </div>
                             <div class="device-vendor">${esc(dev.vendor || 'Unknown Vendor')}</div>
@@ -588,12 +834,22 @@
                     <div class="device-body">
                         <div class="row"><span class="label">IP Address</span><span class="mono">${esc(dev.ip)}</span></div>
                         <div class="row"><span class="label">MAC Address</span><span class="mono">${esc(dev.mac)}</span></div>
+                        <div class="row v6-row ${(dev.ipv6 || []).length ? 'visible' : ''}">
+                            <span class="label">IPv6</span>
+                            <span class="mono" id="v6-${key}">${esc((dev.ipv6 || []).slice(0, 2).join(', '))}</span>
+                        </div>
                         <div class="row">
                             <span class="label">Block Type</span>
-                            <select class="device-mode-select" onchange="changeDeviceMode('${esc(dev.ip)}', '${esc(dev.mac)}', this.value)">
+                            <select class="device-mode-select" id="mode-${key}" onchange="changeDeviceMode('${esc(dev.ip)}', '${esc(dev.mac)}', this.value)">
                                 <option value="ipv4" ${mode === 'ipv4' ? 'selected' : ''}>IPv4 only</option>
                                 <option value="ipv6" ${mode === 'ipv6' ? 'selected' : ''}>IPv6 only</option>
                                 <option value="both" ${mode === 'both' ? 'selected' : ''}>Both</option>
+                            </select>
+                        </div>
+                        <div class="row">
+                            <span class="label">Block Profile</span>
+                            <select class="device-profile-select" id="profile-${key}" onchange="changeDeviceProfile('${esc(dev.ip)}', '${esc(dev.mac)}', this.value)">
+                                ${profileOptions(dev.profile || blockProfile)}
                             </select>
                         </div>
                     </div>
@@ -647,40 +903,70 @@
             if (badges) badges.innerHTML = statusBadge(dev);
             const input = card?.querySelector('input[type="checkbox"]');
             if (input) input.checked = !!dev.attacking;
+            const modeSelect = document.getElementById('mode-' + key);
+            if (modeSelect) modeSelect.value = dev.mode || blockMode;
+            const profileSelect = document.getElementById('profile-' + key);
+            if (profileSelect) profileSelect.value = dev.profile || blockProfile;
+            const v6 = document.getElementById('v6-' + key);
+            if (v6) {
+                const row = v6.closest('.v6-row');
+                const addrs = dev.ipv6 || [];
+                v6.innerText = addrs.slice(0, 2).join(', ');
+                if (row) row.classList.toggle('visible', addrs.length > 0);
+            }
         }
 
         function changeDeviceMode(ip, mac, mode) {
             const dev = devices.find(d => d.mac === mac);
             if (!dev) return;
             dev.mode = mode;
-            deviceModes[mac] = mode;
             if (dev.attacking) {
-                toggleDevice(ip, mac, true, mode);
+                toggleDevice(ip, mac, true, mode, dev.profile);
             } else {
                 applyCardState(dev);
                 toast(`Block type for ${dev.name} set to ${modeLabel(mode)}`, 'info');
             }
         }
 
-        async function toggleDevice(ip, mac, state, mode) {
+        function changeDeviceProfile(ip, mac, profile) {
+            const dev = devices.find(d => d.mac === mac);
+            if (!dev) return;
+            dev.profile = profile;
+            if (dev.attacking) {
+                toggleDevice(ip, mac, true, dev.mode, profile);
+            } else {
+                applyCardState(dev);
+                toast(`Profile for ${dev.name} set to ${profileLabel(profile)}`, 'info');
+            }
+        }
+
+        async function toggleDevice(ip, mac, state, mode, profile) {
             const dev = devices.find(d => d.mac === mac);
             if (!dev) return;
             if (mode) dev.mode = mode;
+            if (profile) dev.profile = profile;
             const chosenMode = dev.mode || blockMode;
+            const chosenProfile = dev.profile || blockProfile;
+            const previousState = dev.attacking;
             dev.attacking = state;
             applyCardState(dev);
             try {
                 const res = await fetch('/api/toggle', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ ip, mac, state, mode: chosenMode })
+                    body: JSON.stringify({
+                        ip, mac, state, mode: chosenMode, profile: chosenProfile,
+                        ports: blockPorts, allow_ports: blockAllowPorts,
+                        allow_ips: blockAllowIps
+                    })
                 });
-                if (!res.ok) throw new Error('request failed');
-                toast(state ? `Blocking ${dev.name} (${modeLabel(chosenMode)})` : `Restored ${dev.name}`, state ? 'info' : 'success');
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') throw new Error(data.message || 'request failed');
+                toast(state ? `Blocking ${dev.name} (${modeLabel(chosenMode)} · ${profileLabel(chosenProfile)})` : `Restored ${dev.name}`, state ? 'info' : 'success');
             } catch (e) {
-                dev.attacking = !state;
+                dev.attacking = previousState;
                 applyCardState(dev);
-                toast('Failed to update device state', 'error');
+                toast(e.message || 'Failed to update device state', 'error');
             }
         }
 
@@ -693,9 +979,14 @@
                 const res = await fetch('/api/toggle_all', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ state: nextState, devices, mode: blockMode })
+                    body: JSON.stringify({
+                        state: nextState, devices, mode: blockMode,
+                        profile: blockProfile, ports: blockPorts,
+                        allow_ports: blockAllowPorts, allow_ips: blockAllowIps
+                    })
                 });
-                if (!res.ok) throw new Error('request failed');
+                const data = await res.json();
+                if (!res.ok || data.status !== 'success') throw new Error(data.message || 'request failed');
                 globalState = nextState;
                 const btn = document.getElementById('btn-all');
                 btn.classList.toggle('active', globalState);
@@ -755,6 +1046,27 @@
                     blockMode = data.mode;
                     refreshModeUI();
                 }
+                if (data.profile && data.profile !== blockProfile) {
+                    blockProfile = data.profile;
+                    refreshProfileUI();
+                }
+                if (Array.isArray(data.ports)) blockPorts = data.ports;
+                if (Array.isArray(data.allow_ports)) blockAllowPorts = data.allow_ports;
+                if (Array.isArray(data.allow_ips)) blockAllowIps = data.allow_ips;
+                refreshProfileUI();
+
+                if (!eventsInitialized) {
+                    lastEventSeq = data.event_seq || 0;
+                    eventsInitialized = true;
+                } else {
+                    for (const ev of data.events || []) {
+                        if ((ev.seq || 0) <= lastEventSeq) continue;
+                        lastEventSeq = ev.seq;
+                        if (['new_device', 'ip_change', 'ipv6'].includes(ev.type)) {
+                            toast(ev.message || ev.type, ev.type === 'new_device' ? 'info' : 'error');
+                        }
+                    }
+                }
 
                 for (const [ip, bw] of Object.entries(data.bandwidth || {})) {
                     const dev = devices.find(d => d.ip === ip);
@@ -772,12 +1084,32 @@
 
                 const blocked = new Set(data.blocked || []);
                 const targetModes = data.target_modes || {};
+                const targetProfiles = data.target_profiles || {};
+                const targetIpv6 = data.target_ipv6 || {};
+                const hostnames = data.hostnames || {};
+                const hostnamesByMac = data.hostnames_by_mac || {};
+                devices.forEach(dev => {
+                    const found = hostnames[dev.ip] || hostnamesByMac[(dev.mac || '').toLowerCase()];
+                    if (found && !dev.custom_name && dev.name !== found) {
+                        dev.name = found;
+                        const key = dev.mac.replace(/:/g, '-');
+                        const nameEl = document.getElementById('name-' + key);
+                        if (nameEl) nameEl.innerText = found;
+                    }
+                });
                 devices.forEach(dev => {
                     const attacking = data.global_state || blocked.has(dev.ip);
                     const mode = targetModes[dev.ip] || dev.mode || blockMode;
-                    if (dev.attacking !== attacking || (attacking && dev.mode !== mode)) {
+                    const profile = targetProfiles[dev.ip] || dev.profile || blockProfile;
+                    const ipv6 = targetIpv6[dev.ip] || dev.ipv6 || [];
+                    const changed = dev.attacking !== attacking || (attacking && dev.mode !== mode)
+                        || (attacking && dev.profile !== profile)
+                        || JSON.stringify(dev.ipv6 || []) !== JSON.stringify(ipv6);
+                    if (changed) {
                         dev.attacking = attacking;
                         dev.mode = mode;
+                        dev.profile = profile;
+                        dev.ipv6 = ipv6;
                         applyCardState(dev);
                     }
                 });
